@@ -2,6 +2,7 @@
 
 import { useRef, useCallback, useState } from "react";
 import { getAuthToken } from "@/lib/api";
+import { detectLanguage } from "@/lib/utils";
 
 const WS_BASE_URL = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8000";
 
@@ -44,7 +45,7 @@ export interface FileData {
 interface UseCodeGenerationOptions {
     onSCPProgress?: (data: SCPProgressData) => void;
     onAgentProgress?: (data: AgentProgressData) => void;
-    onFileUpdate?: (data: { path: string; content: string; action: string }) => void;
+    onFileUpdate?: (data: { path: string; content: string; action: string; language: string }) => void;
     onProjectCreated?: (projectId: string) => void;
     onPreviewReady?: (url: string) => void;
     onComplete?: (data: CodeGenerationCompleteData) => void;
@@ -78,6 +79,13 @@ export function useCodeGeneration({
     const [files, setFiles] = useState<FileData[]>([]);
     // NEW: Track partial file content being streamed
     const fileBufferRef = useRef<Map<string, { content: string; language: string }>>(new Map());
+    // NEW: Track agent tasks for agent plan display
+    const [agentTasks, setAgentTasks] = useState<Array<{
+        id: string;
+        title: string;
+        status: "pending" | "in-progress" | "done" | "error";
+        description?: string;
+    }>>([]);
 
     const disconnect = useCallback(() => {
         if (wsRef.current) {
@@ -139,8 +147,11 @@ export function useCodeGeneration({
                         }
 
                         case "file_update": {
-                            const data = message.payload as { path: string; content: string; action: string };
-                            onFileUpdate?.(data);
+                            const data = message.payload as { path: string; content: string; action: string; language?: string };
+                            onFileUpdate?.({
+                                ...data,
+                                language: data.language || detectLanguage(data.path)
+                            });
                             break;
                         }
 
@@ -257,7 +268,7 @@ export function useCodeGeneration({
 
                         // NEW: Sandbox Status
                         case "sandbox_status": {
-                            const { stage, message: msg, progress, logs, sandbox_id } = message.payload as {
+                            const { stage, message: msg, progress, logs: sandboxLogs, sandbox_id } = message.payload as {
                                 stage?: string;
                                 message?: string;
                                 progress?: number;
@@ -287,9 +298,14 @@ export function useCodeGeneration({
                                 setLogs(prev => [...prev, stageEmojis[stage]]);
                             }
 
+                            // Add real E2B sandbox logs if available
+                            if (sandboxLogs && sandboxLogs.length > 0) {
+                                setLogs(prev => [...prev, ...sandboxLogs]);
+                            }
+
                             // Show logs if error
-                            if (stage === "error" && logs && logs.length > 0) {
-                                console.error("[CodeGen] Sandbox Error Logs:", logs);
+                            if (stage === "error" && sandboxLogs && sandboxLogs.length > 0) {
+                                console.error("[CodeGen] Sandbox Error Logs:", sandboxLogs);
                                 onError?.(msg || "Sandbox deployment failed");
                             }
 
@@ -298,10 +314,7 @@ export function useCodeGeneration({
                                 console.log("[CodeGen] ✅ Sandbox ready:", sandbox_id);
                             }
 
-                            // Append any provided logs
-                            if (logs && logs.length > 0) {
-                                setLogs(prev => [...prev, ...logs!]);
-                            }
+                            // Note: sandboxLogs already added above at line 291-293
 
                             break;
                         }
@@ -351,6 +364,21 @@ export function useCodeGeneration({
                             if (agentProgress !== undefined) {
                                 setProgress(agentProgress);
                             }
+
+                            // Update agent tasks for display
+                            const taskId = `${agent}-${step.toLowerCase().replace(/\s+/g, '-')}`;
+                            setAgentTasks(prev => {
+                                const existing = prev.find(t => t.id === taskId);
+                                if (existing) {
+                                    return prev.map(t => t.id === taskId ? { ...t, status: "in-progress" as const } : t);
+                                }
+                                return [...prev, {
+                                    id: taskId,
+                                    title: step,
+                                    status: "in-progress" as const,
+                                    description: current_file
+                                }];
+                            });
 
                             // Call existing callback
                             if (onAgentProgress) {
@@ -430,7 +458,8 @@ export function useCodeGeneration({
                                         onFileUpdate?.({
                                             path: file_path,
                                             content: fileData.content,
-                                            action: "created"
+                                            action: "created",
+                                            language: fileData.language
                                         });
                                     }
                                 }
@@ -473,26 +502,10 @@ export function useCodeGeneration({
         projectId,
         logs,
         files,  // NEW: Expose collected files for display
+        agentTasks, // NEW: Export agent tasks for agent plan display
         scp     // NEW: Expose SCP document for sidebar display
     };
 }
 
 // Helper to detect language from file extension
-function detectLanguage(filePath: string): string {
-    const ext = filePath.split(".").pop()?.toLowerCase() || "";
-    const langMap: Record<string, string> = {
-        "ts": "typescript",
-        "tsx": "typescript",
-        "js": "javascript",
-        "jsx": "javascript",
-        "json": "json",
-        "css": "css",
-        "html": "html",
-        "md": "markdown",
-        "py": "python",
-        "yaml": "yaml",
-        "yml": "yaml"
-    };
-    return langMap[ext] || "text";
-}
 // Force recompile

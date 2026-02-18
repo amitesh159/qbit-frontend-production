@@ -1,10 +1,12 @@
 "use client";
 
 import { memo } from "react";
-import { Loader2 } from "lucide-react";
-import { AgentTask } from "@/components/ui/agent-plan";
+import Image from "next/image";
+import { AgentTask } from "@/components/ui/agent-plan-workspace";
+import { AgentPlanWorkspace } from "@/components/ui/agent-plan-workspace";
 import { SCPPanel } from "./scp-panel";
 import { AIPromptInput } from "@/components/ui/ai-prompt-input";
+import { GenerationSkeleton } from "@/components/ui/generation-skeleton";
 
 interface WorkspaceSidebarProps {
     projectName?: string;
@@ -19,20 +21,18 @@ interface WorkspaceSidebarProps {
     progress: number;
     onPromptSubmit?: (prompt: string) => void;
     isGenerating?: boolean;
+    initialPrompt?: string; // User's original message
 }
 
 /**
- * Workspace Left Sidebar - 30% width
+ * Workspace Left Sidebar - Wide Design (45%)
  * 
- * Contains:
- * - Project info header
- * - Agent task progress
- * - Conversation history (future)
- * - Prompt input at bottom (future)
- * 
- * Performance:
- * - Memoized to prevent re-renders
- * - Virtualized list ready for long conversations
+ * Layout:
+ * - Logo + Project Name at top
+ * - User's Message (original prompt)
+ * - SCP Content (full width, minimal spacing)
+ * - Agent Plan (detailed stages)
+ * - AI Input (fixed at bottom)
  */
 export const WorkspaceSidebar = memo(function WorkspaceSidebar({
     projectName = "Untitled Project",
@@ -42,105 +42,89 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebar({
     stage,
     progress,
     onPromptSubmit,
-    isGenerating = false
+    isGenerating = false,
+    initialPrompt = ""
 }: WorkspaceSidebarProps) {
     return (
-        <div className="flex flex-col h-full bg-gray-950 border-r border-white/10">
-            {/* Project Header */}
-            <div className="flex-shrink-0 p-4 border-b border-white/10">
-                <h2 className="text-lg font-semibold text-white truncate">
-                    {projectName}
-                </h2>
-                <p className="text-sm text-white/60 mt-1">
-                    Building your application...
-                </p>
-            </div>
-
-            {/* Main Progress Bar */}
-            {isGenerating && (
-                <div className="flex-shrink-0 p-4 border-b border-white/10">
-                    <div className="flex items-center justify-between mb-3">
-                        <span className="text-sm font-medium text-white">
-                            {stage}
-                        </span>
-                        <span className="text-sm text-white/60">
-                            {progress}%
-                        </span>
-                    </div>
-                    <div className="h-2 bg-white/10 rounded-full overflow-hidden">
-                        <div
-                            className="h-full bg-gradient-to-r from-white/60 via-white/80 to-white transition-all duration-500 ease-out"
-                            style={{ width: `${progress}%` }}
+        <div className="flex flex-col h-full bg-gray-950">
+            {/* Logo + Project Header */}
+            <div className="flex-shrink-0 px-3 py-4">
+                <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center overflow-hidden">
+                        <Image
+                            src="/Elixirlabs_transparent-logo.png"
+                            alt="Elixirlabs"
+                            width={32}
+                            height={32}
+                            className="object-contain"
                         />
                     </div>
-                </div>
-            )}
-
-            {/* Agent Tasks Section */}
-            {agentTasks.length > 0 && (
-                <div className="flex-shrink-0 p-4 border-b border-white/10">
-                    <h3 className="text-sm font-medium text-white/80 mb-3">
-                        Agent Progress
-                    </h3>
-                    <div className="space-y-2">
-                        {agentTasks.map((task) => (
-                            <div
-                                key={task.id}
-                                className="flex items-center gap-3 p-2 rounded-lg bg-white/5"
-                            >
-                                {/* Status icon */}
-                                <div className="flex-shrink-0">
-                                    {task.status === "done" ? (
-                                        <div className="w-5 h-5 rounded-full bg-green-500/20 flex items-center justify-center">
-                                            <svg
-                                                className="w-3 h-3 text-green-400"
-                                                fill="none"
-                                                viewBox="0 0 24 24"
-                                                stroke="currentColor"
-                                            >
-                                                <path
-                                                    strokeLinecap="round"
-                                                    strokeLinejoin="round"
-                                                    strokeWidth={2}
-                                                    d="M5 13l4 4L19 7"
-                                                />
-                                            </svg>
-                                        </div>
-                                    ) : task.status === "in-progress" ? (
-                                        <Loader2 className="w-5 h-5 text-white/80 animate-spin" />
-                                    ) : task.status === "error" ? (
-                                        <div className="w-5 h-5 rounded-full bg-red-500/20 flex items-center justify-center">
-                                            <span className="text-red-400 text-xs">✕</span>
-                                        </div>
-                                    ) : (
-                                        <div className="w-5 h-5 rounded-full bg-white/10" />
-                                    )}
-                                </div>
-
-                                {/* Task title */}
-                                <span className="text-sm text-white/80 truncate flex-1">
-                                    {task.title}
-                                </span>
-                            </div>
-                        ))}
+                    <div className="flex-1 min-w-0">
+                        <h2 className="text-base font-semibold text-white truncate">
+                            {projectName}
+                        </h2>
+                        <p className="text-xs text-white/60">SCP Document</p>
                     </div>
                 </div>
-            )}
-
-            {/* SCP Document Panel */}
-            <div className="flex-1 overflow-hidden flex flex-col min-h-0">
-                <SCPPanel scp={scp} className="flex-1" />
             </div>
 
-            {/* AI Prompt Input at bottom */}
-            <div className="flex-shrink-0 p-4 border-t border-white/10">
+            {/* Scrollable Content Area - Maximum width */}
+            <div className="flex-1 overflow-y-auto overflow-x-hidden px-1 space-y-3">
+                {/* User's Message */}
+                {initialPrompt && (
+                    <div className="px-2">
+                        <p className="text-base text-white leading-relaxed">
+                            {initialPrompt}
+                        </p>
+                    </div>
+                )}
+
+                {/* SCP Content - No container, maximum width */}
+                {!scp && isGenerating ? (
+                    <div className="px-2">
+                        <GenerationSkeleton className="h-full" />
+                    </div>
+                ) : scp ? (
+                    <>
+                        {/* SCP Panel - Full width, minimal padding */}
+                        <div className="px-2">
+                            <SCPPanel scp={scp} />
+                        </div>
+
+                        {/* Agent Plan - Only show AFTER SCP is generated */}
+                        {agentTasks.length > 0 && (
+                            <div className="px-2">
+                                <AgentPlanWorkspace
+                                    tasks={agentTasks}
+                                    progress={progress}
+                                    isGenerating={isGenerating}
+                                    className="rounded-2xl"
+                                />
+                            </div>
+                        )}
+                    </>
+                ) : (
+                    <div className="flex flex-col items-center justify-center h-full text-center p-8">
+                        <div className="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mb-4">
+                            <svg className="w-8 h-8 text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                        </div>
+                        <p className="text-sm text-white/60">
+                            Your project specification will appear here
+                        </p>
+                    </div>
+                )}
+            </div>
+
+            {/* AI Prompt Input - Fixed at bottom */}
+            <div className="flex-shrink-0 p-3">
                 <AIPromptInput
                     onSubmit={(prompt: string, _isPublic: boolean) => onPromptSubmit?.(prompt)}
-                    placeholder="Modify or ask questions about your project..."
+                    placeholder="Modify or ask questions..."
                     disabled={isGenerating}
                 />
             </div>
         </div>
     );
 });
-// Force recompile

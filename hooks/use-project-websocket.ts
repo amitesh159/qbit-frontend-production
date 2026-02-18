@@ -17,9 +17,12 @@ export interface WSMessage {
     | "agent_complete"
     | "file_update"
     | "preview_ready"
+    | "code_generation_complete"
+    | "sandbox_log"
+    | "sandbox_status"
     | "error"
     | "heartbeat";
-    data: Record<string, unknown>;
+    payload: Record<string, unknown>;
     timestamp?: string;
 }
 
@@ -68,6 +71,7 @@ interface UseProjectWebSocketOptions {
     onAgentProgress?: (data: AgentProgressData) => void;
     onFileUpdate?: (data: FileUpdateData) => void;
     onPreviewReady?: (data: PreviewReadyData) => void;
+    onSandboxLog?: (log: string, stream: "stdout" | "stderr") => void;
     onError?: (error: string) => void;
     onConnectionChange?: (connected: boolean) => void;
 }
@@ -82,6 +86,7 @@ export function useProjectWebSocket({
     onAgentProgress,
     onFileUpdate,
     onPreviewReady,
+    onSandboxLog,
     onError,
     onConnectionChange,
 }: UseProjectWebSocketOptions) {
@@ -129,19 +134,34 @@ export function useProjectWebSocket({
                     // Route to specific handlers based on message type
                     switch (message.type) {
                         case "scp_progress":
-                            onSCPProgress?.(message.data as unknown as SCPProgressData);
+                            onSCPProgress?.(message.payload as unknown as SCPProgressData);
                             break;
                         case "agent_progress":
-                            onAgentProgress?.(message.data as unknown as AgentProgressData);
+                            onAgentProgress?.(message.payload as unknown as AgentProgressData);
                             break;
                         case "file_update":
-                            onFileUpdate?.(message.data as unknown as FileUpdateData);
+                            onFileUpdate?.(message.payload as unknown as FileUpdateData);
+                            break;
+                        case "code_generation_complete":
+                            // Backend sends completion with preview_url field
+                            const completion = message.payload as any;
+                            if (completion.preview_url) {
+                                onPreviewReady?.({
+                                    url: completion.preview_url,
+                                    sandbox_type: "e2b"
+                                });
+                            }
                             break;
                         case "preview_ready":
-                            onPreviewReady?.(message.data as unknown as PreviewReadyData);
+                            onPreviewReady?.(message.payload as unknown as PreviewReadyData);
+                            break;
+                        case "sandbox_log":
+                            // Real-time E2B deployment logs
+                            const logData = message.payload as any;
+                            onSandboxLog?.(logData.log, logData.stream || "stdout");
                             break;
                         case "error":
-                            onError?.(message.data.message as string);
+                            onError?.(message.payload.message as string);
                             break;
                         case "heartbeat":
                             // Respond to heartbeat to keep connection alive
@@ -176,7 +196,7 @@ export function useProjectWebSocket({
             console.error("[WS] Failed to connect:", err);
             onError?.("Failed to establish WebSocket connection");
         }
-    }, [projectId, onMessage, onSCPProgress, onAgentProgress, onFileUpdate, onPreviewReady, onError, onConnectionChange]);
+    }, [projectId, onMessage, onSCPProgress, onAgentProgress, onFileUpdate, onPreviewReady, onSandboxLog, onError, onConnectionChange]);
 
     const disconnect = useCallback(() => {
         if (reconnectTimeoutRef.current) {

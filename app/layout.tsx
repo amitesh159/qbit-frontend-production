@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { Footer } from "@/components/layout/footer";
+import { ReactQueryProvider } from "@/lib/react-query";
+import { Toaster } from "sonner";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -59,8 +61,11 @@ export default function RootLayout({
   return (
     <html lang="en" className={`dark ${spaceGrotesk.variable} ${inter.variable}`}>
       <body className="antialiased" style={{ fontFamily: "var(--font-space-grotesk), 'Helvetica Neue', Helvetica, Arial, sans-serif" }}>
-        {children}
-        <Footer />
+        <ReactQueryProvider>
+          {children}
+          <Footer />
+          <Toaster position="top-right" theme="dark" richColors />
+        </ReactQueryProvider>
       </body>
     </html>
   );

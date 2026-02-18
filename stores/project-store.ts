@@ -76,6 +76,9 @@ interface ProjectState {
     previewUrl: string | null;
     showPreview: boolean;
 
+    // Sandbox logs
+    sandboxLogs: string[];
+
     // Conversation
     conversationHistory: ConversationTurn[];
 
@@ -91,6 +94,8 @@ interface ProjectState {
     updateAgentTasks: (tasks: AgentTask[]) => void;
     setPreviewUrl: (url: string | null) => void;
     togglePreview: () => void;
+    addSandboxLog: (log: string) => void;
+    clearSandboxLogs: () => void;
     addConversationTurn: (turn: ConversationTurn) => void;
     clearConversation: () => void;
     setCurrentSCP: (scp: Record<string, unknown> | null) => void;
@@ -114,6 +119,7 @@ export const useProjectStore = create<ProjectState>()((set) => ({
     isGenerating: false,
     previewUrl: null,
     showPreview: false,
+    sandboxLogs: [],
     conversationHistory: [],
     currentSCP: null,
 
@@ -135,6 +141,13 @@ export const useProjectStore = create<ProjectState>()((set) => ({
 
     togglePreview: () => set((state) => ({ showPreview: !state.showPreview })),
 
+    addSandboxLog: (log) =>
+        set((state) => ({
+            sandboxLogs: [...state.sandboxLogs, log],
+        })),
+
+    clearSandboxLogs: () => set({ sandboxLogs: [] }),
+
     addConversationTurn: (turn) =>
         set((state) => ({
             conversationHistory: [...state.conversationHistory, turn],
@@ -152,5 +165,6 @@ export const useProjectStore = create<ProjectState>()((set) => ({
             generationStage: "",
             agentTasks: [],
             isGenerating: false,
+            sandboxLogs: [],
         }),
 }));

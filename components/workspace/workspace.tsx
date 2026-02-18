@@ -110,7 +110,7 @@ export const Workspace = memo(function Workspace({
             {/* Workspace container */}
             <div
                 className={cn(
-                    "fixed inset-0 z-50 flex transition-transform duration-300 ease-out",
+                    "fixed inset-4 z-50 flex transition-transform duration-300 ease-out rounded-2xl overflow-hidden",
                     isOpen ? "translate-x-0" : "translate-x-full"
                 )}
             >
@@ -125,8 +125,8 @@ export const Workspace = memo(function Workspace({
 
                 {/* Two-panel layout */}
                 <div className="flex w-full h-full">
-                    {/* Left Sidebar - 30% on desktop */}
-                    <div className="hidden md:block md:w-[30%] lg:w-[25%] h-full">
+                    {/* Left Sidebar - 45% on desktop (wider for better readability) */}
+                    <div className="hidden md:block md:w-[45%] h-full">
                         <WorkspaceSidebar
                             projectName={projectName}
                             agentTasks={agentTasks}
@@ -135,11 +135,12 @@ export const Workspace = memo(function Workspace({
                             progress={progress}
                             onPromptSubmit={onPromptSubmit}
                             isGenerating={isGenerating}
+                            initialPrompt={initialPrompt}
                         />
                     </div>
 
-                    {/* Right Main Panel - 70% on desktop */}
-                    <div className="w-full md:w-[70%] lg:w-[75%] h-full">
+                    {/* Right Main Panel - 55% on desktop */}
+                    <div className="w-full md:w-[55%] h-full">
                         <WorkspaceMainPanel
                             projectId={projectId}
                             previewUrl={previewUrl}

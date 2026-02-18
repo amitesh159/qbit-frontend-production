@@ -2,10 +2,9 @@
 
 import { memo, useState } from "react";
 import {
-    Code2,
     ChevronRight,
-    Sparkles,
-    Layers,
+    Target,
+    Wrench,
     Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -16,42 +15,21 @@ interface SCPPanelProps {
 }
 
 /**
- * Premium SCP Document Viewer - Unified Glass Design
+ * Clean SCP Document Viewer - Matching uploaded design
  * 
- * Handles both flat and nested SCP structures:
- * - Flat: { project_name, summary, features, complexity }
- * - Nested: { project: { name, overview }, features: [...] }
+ * Design:
+ * - NO borders or dividers
+ * - Rounded corners
+ * - Clean collapsible sections
+ * - Same text sizes as reference
  */
 export const SCPPanel = memo(function SCPPanel({
     scp,
     className
 }: SCPPanelProps) {
-    const [expandedSections, setExpandedSections] = useState<Set<string>>(
-        new Set(["overview", "features"])
-    );
-
-    const toggleSection = (section: string) => {
-        const newSet = new Set(expandedSections);
-        if (newSet.has(section)) {
-            newSet.delete(section);
-        } else {
-            newSet.add(section);
-        }
-        setExpandedSections(newSet);
-    };
-
     // Handle null or undefined SCP
     if (!scp) {
-        return (
-            <div className={cn("flex flex-col items-center justify-center h-full p-8", className)}>
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-white/5 to-white/10 backdrop-blur-xl border border-white/10 flex items-center justify-center mb-4">
-                    <Code2 className="w-8 h-8 text-white/40" />
-                </div>
-                <p className="text-sm text-white/60 text-center">
-                    Your project specification will appear here
-                </p>
-            </div>
-        );
+        return null;
     }
 
     // Normalize SCP structure - handle both flat and nested formats
@@ -62,125 +40,98 @@ export const SCPPanel = memo(function SCPPanel({
     const creditsRequired = scp.credits_required || scp.credits || 10;
     const techStack = scp.constraints?.stack || scp.tech_stack || scp.stack || [];
 
-    console.log("[SCPPanel] Rendering with:", { projectName, overview, features: features.length, complexity });
-
     return (
-        <div className={cn("flex flex-col h-full overflow-hidden rounded-2xl bg-gradient-to-br from-white/5 to-white/10 backdrop-blur-2xl border border-white/10", className)}>
-            {/* Header */}
-            <div className="flex-shrink-0 p-4 border-b border-white/10">
-                <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500/20 to-purple-500/20 backdrop-blur-xl border border-white/10 flex items-center justify-center">
-                        <Sparkles className="w-5 h-5 text-white" />
-                    </div>
-                    <div>
-                        <h2 className="text-sm font-semibold text-white">
-                            {projectName}
-                        </h2>
-                        <p className="text-xs text-white/60">SCP Document</p>
-                    </div>
-                </div>
-            </div>
+        <div className={cn("flex flex-col space-y-4", className)}>
+            {/* Overview Section */}
+            <CollapsibleSection
+                title="Overview"
+                icon={<Target className="w-4 h-4" />}
+            >
+                <p className="text-base text-white/90 leading-relaxed">
+                    {overview}
+                </p>
+            </CollapsibleSection>
 
-            {/* Scrollable Content */}
-            <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4">
-                {/* Overview Section */}
+            {/* Features Section */}
+            {features.length > 0 && (
                 <CollapsibleSection
-                    title="Overview"
-                    icon={<Layers className="w-4 h-4" />}
-                    isExpanded={expandedSections.has("overview")}
-                    onToggle={() => toggleSection("overview")}
+                    title="Features"
+                    icon={<Zap className="w-4 h-4" />}
+                    badge={features.length}
                 >
-                    <p className="text-sm text-white/80 leading-relaxed">
-                        {overview}
-                    </p>
+                    <div className="space-y-3">
+                        {features.map((feature: any, index: number) => (
+                            <FeatureItem key={index} feature={feature} />
+                        ))}
+                    </div>
                 </CollapsibleSection>
+            )}
 
-                {/* Features Section */}
-                {features.length > 0 && (
-                    <CollapsibleSection
-                        title="Features"
-                        icon={<Zap className="w-4 h-4" />}
-                        isExpanded={expandedSections.has("features")}
-                        onToggle={() => toggleSection("features")}
-                        badge={features.length}
-                    >
-                        <div className="space-y-2">
-                            {features.map((feature: any, index: number) => (
-                                <FeatureItem key={index} feature={feature} />
-                            ))}
-                        </div>
-                    </CollapsibleSection>
-                )}
+            {/* Tech Stack Section */}
+            {techStack.length > 0 && (
+                <CollapsibleSection
+                    title="Tech Stack"
+                    icon={<Wrench className="w-4 h-4" />}
+                >
+                    <div className="flex flex-wrap gap-2">
+                        {techStack.map((tech: string, i: number) => (
+                            <span key={i} className="px-3 py-1.5 text-sm font-medium rounded-full bg-white/10 text-white/90">
+                                {tech}
+                            </span>
+                        ))}
+                    </div>
+                </CollapsibleSection>
+            )}
 
-                {/* Tech Stack Section */}
-                {techStack.length > 0 && (
-                    <CollapsibleSection
-                        title="Tech Stack"
-                        icon={<Code2 className="w-4 h-4" />}
-                        isExpanded={expandedSections.has("stack")}
-                        onToggle={() => toggleSection("stack")}
-                    >
-                        <div className="flex flex-wrap gap-2">
-                            {techStack.map((tech: string, i: number) => (
-                                <span key={i} className="px-3 py-1 text-xs font-medium rounded-full bg-white/10 text-white/80 border border-white/10">
-                                    {tech}
-                                </span>
-                            ))}
-                        </div>
-                    </CollapsibleSection>
-                )}
-            </div>
-
-            {/* Footer Stats */}
-            <div className="flex-shrink-0 p-3 border-t border-white/10">
-                <div className="flex items-center justify-between text-xs text-white/60">
-                    <span>Complexity: <strong className="text-white/80 capitalize">{complexity}</strong></span>
-                    <span>Credits: <strong className="text-white/80">{creditsRequired}</strong></span>
-                </div>
+            {/* Footer Stats - No border */}
+            <div className="flex items-center justify-between text-xs text-white/60 pt-2">
+                <span>Complexity: <strong className="text-white/80 capitalize">{complexity}</strong></span>
+                <span>Credits: <strong className="text-white/80">{creditsRequired}</strong></span>
             </div>
         </div>
     );
 });
 
-// Collapsible Section Component
 function CollapsibleSection({
     title,
     icon,
     children,
-    isExpanded,
-    onToggle,
-    badge
+    badge,
+    defaultExpanded = true
 }: {
     title: string;
     icon: React.ReactNode;
     children: React.ReactNode;
-    isExpanded: boolean;
-    onToggle: () => void;
     badge?: number;
+    defaultExpanded?: boolean;
 }) {
+    const [isExpanded, setIsExpanded] = useState(defaultExpanded);
+
     return (
-        <div className="rounded-xl bg-white/5 border border-white/5 overflow-hidden">
+        <div className="space-y-3">
             <button
-                onClick={onToggle}
-                className="w-full flex items-center justify-between p-3 hover:bg-white/5 transition-colors"
+                onClick={() => setIsExpanded(!isExpanded)}
+                className="w-full flex items-center justify-between hover:opacity-80 transition-opacity"
             >
                 <div className="flex items-center gap-2">
                     <div className="text-white/80">{icon}</div>
-                    <h3 className="text-sm font-medium text-white/90">{title}</h3>
+                    <h3 className="text-base font-semibold text-white">{title}</h3>
                     {badge !== undefined && (
                         <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-white/10 text-white/80">
                             {badge}
                         </span>
                     )}
                 </div>
-                <ChevronRight className={cn(
-                    "w-4 h-4 text-white/60 transition-transform duration-200",
-                    isExpanded && "rotate-90"
-                )} />
+                <ChevronRight
+                    className={cn(
+                        "w-4 h-4 text-white/60 transition-transform duration-200",
+                        isExpanded && "rotate-90"
+                    )}
+                />
             </button>
 
             {isExpanded && (
-                <div className="p-3 pt-0">
+                <div className="animate-in slide-in-from-top-2 duration-200">
                     {children}
                 </div>
             )}
@@ -194,10 +145,10 @@ function FeatureItem({ feature }: { feature: any }) {
     const description = typeof feature === 'string' ? '' : feature.description || feature.desc || '';
 
     return (
-        <div className="p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors">
-            <h4 className="text-sm font-medium text-white/90">{name}</h4>
+        <div className="space-y-1">
+            <h4 className="text-base font-medium text-white/90">{name}</h4>
             {description && (
-                <p className="text-xs text-white/60 mt-1 line-clamp-2">{description}</p>
+                <p className="text-sm text-white/60">{description}</p>
             )}
         </div>
     );
